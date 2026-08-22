@@ -13,6 +13,11 @@ export async function POST(request: Request) {
     let source = 'mock_fallback';
 
     // 1. DATA EXTRACTION
+    
+    const host = request.headers.get('host') || 'localhost:3000';
+    const protocol = host.includes('localhost') ? 'http' : 'https';
+    const targetUrl = `${protocol}://${host}/target-demo`;
+
     if (demoMode || !apiKey || !activeCollector) {
       await new Promise(resolve => setTimeout(resolve, 1500));
       scrapedData = [
@@ -22,7 +27,8 @@ export async function POST(request: Request) {
     } else {
       const bdResponse = await fetch(`https://api.brightdata.com/dca/trigger?collector=${activeCollector}&sync=1`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
+        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify([{ url: targetUrl }])
       });
 
       if (!bdResponse.ok) {
@@ -31,6 +37,17 @@ export async function POST(request: Request) {
 
       scrapedData = await bdResponse.json();
       source = 'bright_data_live';
+
+      
+      if (!Array.isArray(scrapedData)) {
+         // Bright data returned an object (like a job ID) instead of array
+         return NextResponse.json({ 
+           success: false, 
+           error: 'Extraction resulted in async job instead of sync data. (Or payload is invalid)',
+           collector_id: activeCollector,
+           isBroken: true
+         }, { status: 200 }); 
+      }
 
       const isCompletelyEmpty = !scrapedData || scrapedData.length === 0;
       const hasMissingStructure = scrapedData.length > 0 && !(scrapedData[0] as Record<string, unknown>)?.tier && !(scrapedData[0] as Record<string, unknown>)?.price;
