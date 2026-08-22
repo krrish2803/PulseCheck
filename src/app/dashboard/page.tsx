@@ -1,36 +1,28 @@
-"use client";
-import React, { useState, } from 'react';
-import { 
-  Activity, LayoutDashboard, Database, 
-  LogOut, CheckCircle, Zap, Shield, AlertTriangle, Loader2, FileJson, Play, Terminal, MessageSquare, Send, X, Bell
-} from 'lucide-react';
+'use client';
+
+import { useState } from 'react';
 import Link from 'next/link';
+import { 
+  Play, Database, LayoutDashboard, Zap, LogOut, 
+  CheckCircle2, AlertTriangle, Loader2, Target, 
+  Activity, Terminal, MessageSquare, Send, X
+} from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-// Mock Historical Data for the graph
 const historicalData = [
   { month: 'Jan', price: 29 },
   { month: 'Feb', price: 29 },
   { month: 'Mar', price: 29 },
-  { month: 'Apr', price: 29 },
-  { month: 'May', price: 29 },
-  { month: 'Jun', price: 39 }, // Redesign/Price Hike!
+  { month: 'Apr', price: 35 },
+  { month: 'May', price: 35 },
+  { month: 'Jun', price: 39 },
 ];
 
 export default function DashboardPage() {
-  // UI State
-  const [healthStatus, setHealthStatus] = useState<'healthy' | 'degraded' | 'failed' | 'healing'>('healthy');
-  const [showRawJson, setShowRawJson] = useState(false);
   const [isScraping, setIsScraping] = useState(false);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [healthStatus, setHealthStatus] = useState<'healthy' | 'healing' | 'failed' | 'idle'>('idle');
   const [webhookFired, setWebhookFired] = useState(false);
-  
-  // Chatbot State
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatMessage, setChatMessage] = useState('');
-  const [chatHistory, setChatHistory] = useState<{role: 'user'|'ai', content: string}[]>([
-    { role: 'ai', content: 'Hi! I am Pulse AI. I have context on the latest competitor scrape. What would you like to know?' }
-  ]);
-  const [isChatLoading, setIsChatLoading] = useState(false);
   
   // Healing Proof State
   const [healLogs, setHealLogs] = useState<{time: string, msg: string}[]>([]);
@@ -40,6 +32,14 @@ export default function DashboardPage() {
   const [rawJsonOutput, setRawJsonOutput] = useState<Record<string, unknown> | null>(null);
   const [insights, setInsights] = useState<Record<string, string> | null>(null);
   const [dataSource, setDataSource] = useState<'none' | 'mock_fallback' | 'bright_data_live'>('none');
+
+  // Chat State
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [chatMessage, setChatMessage] = useState('');
+  const [isChatLoading, setIsChatLoading] = useState(false);
+  const [chatHistory, setChatHistory] = useState<{role: 'user' | 'assistant', content: string}[]>([
+    { role: 'assistant', content: 'Hi! I am Pulse AI. I have access to your competitor pricing data. What would you like to know?' }
+  ]);
 
   const triggerScraper = async (demoMode = false) => {
     setIsScraping(true);
@@ -70,11 +70,11 @@ export default function DashboardPage() {
         
         // Show webhook toast if we got insights
         if (result.insights) {
-          setTimeout(() => setWebhookFired(true), 800);
+          setWebhookFired(true);
           setTimeout(() => setWebhookFired(false), 5000);
         }
       } else {
-        setRawJsonOutput({ error: result.error as string });
+        setRawJsonOutput({ error: result.error as string } as Record<string, unknown>);
         setHealthStatus('failed');
       }
     } catch (err) {
@@ -88,73 +88,72 @@ export default function DashboardPage() {
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatMessage.trim()) return;
-    
-    const userMsg = chatMessage;
+
+    const newHistory = [...chatHistory, { role: 'user' as const, content: chatMessage }];
+    setChatHistory(newHistory);
     setChatMessage('');
-    setChatHistory(prev => [...prev, { role: 'user', content: userMsg }]);
     setIsChatLoading(true);
 
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: userMsg, contextData: rawJsonOutput })
+        body: JSON.stringify({ 
+          message: chatMessage,
+          context: {
+            pricingData: rawJsonOutput,
+            insights: insights
+          }
+        })
       });
+
       const data = await res.json();
-      setChatHistory(prev => [...prev, { role: 'ai', content: data.reply || "Sorry, I couldn't process that." }]);
-    } catch {
-      setChatHistory(prev => [...prev, { role: 'ai', content: "Error connecting to AI." }]);
+      if (data.reply) {
+        setChatHistory([...newHistory, { role: 'assistant', content: data.reply }]);
+      }
+    } catch (err) {
+      console.error("Chat error", err);
+      setChatHistory([...newHistory, { role: 'assistant', content: 'Sorry, I encountered an error connecting to the NVIDIA NIM.' }]);
     } finally {
       setIsChatLoading(false);
     }
   };
 
-  const getHealthBadge = () => {
-    switch (healthStatus) {
-      case 'healthy': return <span className="flex items-center gap-1.5 px-3 py-1 bg-green-500/10 text-green-500 rounded-full text-sm font-bold border border-green-500/20"><CheckCircle size={16}/> Healthy</span>;
-      case 'degraded': return <span className="flex items-center gap-1.5 px-3 py-1 bg-yellow-500/10 text-yellow-500 rounded-full text-sm font-bold border border-yellow-500/20"><AlertTriangle size={16}/> Degraded</span>;
-      case 'failed': return <span className="flex items-center gap-1.5 px-3 py-1 bg-red-500/10 text-red-500 rounded-full text-sm font-bold border border-red-500/20"><AlertTriangle size={16}/> Failed (Needs Heal)</span>;
-      case 'healing': return <span className="flex items-center gap-1.5 px-3 py-1 bg-blue-500/10 text-electric-cyan rounded-full text-sm font-bold border border-blue-500/20"><Loader2 size={16} className="animate-spin"/> Syncing...</span>;
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-navy-900 text-white font-sans selection:bg-electric-cyan selection:text-white flex overflow-hidden">
+    <div className="min-h-screen bg-[#0a0f1c] text-white flex font-sans selection:bg-electric-blue/30 relative">
       
-      {/* Webhook Toast Notification */}
-      {webhookFired && (
-        <div className="fixed top-6 right-6 z-50 bg-[#36393f] border border-[#202225] rounded-lg shadow-2xl p-4 flex gap-4 animate-in slide-in-from-right fade-in duration-300">
-          <div className="bg-[#5865F2] w-10 h-10 rounded-full flex items-center justify-center shrink-0">
-            <Bell size={20} className="text-white"/>
-          </div>
-          <div>
-            <p className="text-[#dcddde] text-sm font-bold">#competitive-intel</p>
-            <p className="text-white font-medium text-sm mt-1">PulseWatch Bot <span className="text-xs text-[#a3a6aa] font-normal ml-1 bg-[#5865F2] px-1 rounded">BOT</span></p>
-            <p className="text-[#dcddde] text-xs mt-1">🚨 Alert: Competitor Update Detected...</p>
-          </div>
-        </div>
-      )}
+      {/* Dynamic Background */}
+      <div className="fixed inset-0 z-0 opacity-20 pointer-events-none">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-electric-blue rounded-full mix-blend-screen filter blur-[100px] animate-blob"></div>
+        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-electric-purple rounded-full mix-blend-screen filter blur-[100px] animate-blob animation-delay-2000"></div>
+      </div>
 
-      {/* Sidebar */}
-      <aside className="w-64 border-r border-white/10 bg-navy-900/50 flex flex-col z-10 relative">
-        <div className="h-20 flex items-center px-6 border-b border-white/10">
-          <Link href="/" className="flex items-center gap-2 group cursor-pointer">
-            <div className="bg-gradient-to-br from-electric-blue to-electric-purple text-white p-1.5 rounded-lg shadow-[0_0_15px_rgba(0,240,255,0.3)]">
-              <Activity size={20} strokeWidth={2.5} />
-            </div>
-            <span className="font-extrabold text-xl tracking-tight">PulseWatch</span>
-          </Link>
+      {/* Webhook Toast */}
+      <div className={`fixed top-6 left-1/2 -translate-x-1/2 z-50 transition-all duration-500 transform ${webhookFired ? 'translate-y-0 opacity-100' : '-translate-y-12 opacity-0'}`}>
+        <div className="bg-indigo-600/90 backdrop-blur-md text-white px-6 py-3 rounded-full shadow-[0_0_20px_rgba(79,70,229,0.5)] border border-indigo-400/50 flex items-center gap-3 font-medium">
+          <div className="bg-white/20 p-1 rounded-full"><Zap size={16} className="text-yellow-300" /></div>
+          AI Insights posted to Discord Webhook
         </div>
-        <nav className="flex-1 py-6 px-4 space-y-2">
-          <a href="#" className="flex items-center gap-3 px-4 py-3 bg-white/10 text-white rounded-xl font-medium transition-colors"><LayoutDashboard size={18} />Overview</a>
-          <a href="#" onClick={(e) => { e.preventDefault(); alert("Pro Plan Required: Upgrade to PulseWatch Enterprise to unlock the full Competitor CRM."); }} className="flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl font-medium transition-colors"><Database size={18} />Competitors</a>
-          <a href="#" onClick={(e) => { e.preventDefault(); alert("Pro Plan Required: Upgrade to PulseWatch Enterprise to unlock custom NVIDIA Insight modeling."); }} className="flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl font-medium transition-colors"><Zap size={18} />Insights</a>
+      </div>
+
+      <aside className="w-64 bg-navy-900 border-r border-white/10 flex flex-col relative z-20">
+        <div className="h-20 flex items-center px-6 border-b border-white/10">
+          <div className="flex items-center gap-2">
+            <Target className="text-electric-blue" size={24} />
+            <span className="font-bold text-xl tracking-tight">Pulse<span className="text-electric-blue">Watch</span></span>
+          </div>
+        </div>
+        
+        <nav className="p-4 space-y-2 flex-1">
+          <button onClick={() => setActiveTab('overview')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${activeTab === 'overview' ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><LayoutDashboard size={18} />Overview</button>
+          <button onClick={() => setActiveTab('competitors')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${activeTab === 'competitors' ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><Database size={18} />Competitors</button>
+          <button onClick={() => setActiveTab('insights')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${activeTab === 'insights' ? 'bg-white/10 text-white' : 'text-gray-400 hover:text-white hover:bg-white/5'}`}><Zap size={18} />Insights</button>
         </nav>
       </aside>
 
       <main className="flex-1 flex flex-col relative overflow-hidden">
         <header className="h-20 border-b border-white/10 flex items-center justify-between px-8 bg-navy-900/50 backdrop-blur-md z-10 relative">
-          <h1 className="text-xl font-bold">Dashboard Overview</h1>
+          <h1 className="text-xl font-bold capitalize">{activeTab === 'overview' ? 'Dashboard Overview' : activeTab}</h1>
           <div className="flex items-center gap-4">
             <button 
               onClick={() => triggerScraper(false)}
@@ -169,142 +168,163 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <div className="flex-1 p-8 overflow-y-auto z-10 relative">
-          <div className="flex justify-between items-end mb-8">
-            <div>
-              <h2 className="text-2xl font-bold mb-2">Welcome back! 👋</h2>
-              <p className="text-gray-400">Here&apos;s what your competitors have been up to since your last login.</p>
-            </div>
-            <div className="flex gap-2">
-               <select 
-                className="bg-navy-800 text-sm border border-white/10 rounded-lg px-3 py-2 outline-none"
-                value={healthStatus}
-                onChange={(e) => setHealthStatus(e.target.value as 'healthy' | 'degraded' | 'failed' | 'healing')}
-               >
-                 <option value="healthy">Force UI: Healthy</option>
-                 <option value="failed">Force UI: Failed</option>
-                 <option value="healing">Force UI: Healing</option>
-               </select>
-            </div>
-          </div>
+        <div className="flex-1 overflow-y-auto p-8 relative z-10">
+          <div className="max-w-7xl mx-auto">
+            
+            {activeTab === 'competitors' && (
+              <div className="mb-8 p-6 bg-navy-800/30 border border-white/10 rounded-2xl">
+                <h3 className="text-lg font-bold mb-4">Add Competitor Target</h3>
+                <div className="flex gap-4">
+                  <input type="text" readOnly value="https://pulsewatch.netlify.app/target-demo" className="flex-1 bg-navy-900 border border-white/10 rounded-lg px-4 py-2 text-gray-400 outline-none" />
+                  <button onClick={() => triggerScraper(false)} disabled={isScraping} className="bg-electric-blue text-white px-6 py-2 rounded-lg font-bold disabled:opacity-50 flex items-center gap-2">
+                    {isScraping ? <Loader2 size={16} className="animate-spin" /> : "Scrape Domain"}
+                  </button>
+                </div>
+                <p className="text-xs text-electric-purple mt-3 font-medium flex items-center gap-2"><Zap size={14}/> Note: Target URL is locked to the mock domain during the demo to ensure Bright Data selector matching.</p>
+              </div>
+            )}
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <div className="bg-navy-800/50 border border-white/10 rounded-2xl p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-gray-400 font-medium text-sm">Active Collectors</h3>
-                <Activity size={18} className="text-electric-cyan" />
-              </div>
-              <p className="text-3xl font-bold mb-4">{dataSource !== 'none' ? '1' : '0'}</p>
-              {getHealthBadge()}
-            </div>
-
-            <div className="bg-navy-800/50 border border-white/10 rounded-2xl p-6 md:col-span-2 relative overflow-hidden">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-gray-400 font-medium text-sm">Target: AcmeCRM Pricing</h3>
-                <Shield size={18} className="text-electric-blue" />
-              </div>
-              <div className="flex items-center gap-4 mb-2">
-                <p className="text-sm font-mono text-gray-400 bg-navy-900 px-3 py-1.5 rounded-lg border border-white/5 flex-1 truncate">
-                  ID: <span className="text-white font-bold">{collectorId}</span>
-                </p>
-                <button 
-                  onClick={() => setShowRawJson(!showRawJson)}
-                  disabled={!rawJsonOutput}
-                  className="flex items-center gap-2 text-sm bg-white/5 hover:bg-white/10 border border-white/10 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 z-10 relative"
-                >
-                  <FileJson size={16}/> {showRawJson ? 'Hide JSON' : 'View Raw JSON'}
-                </button>
-              </div>
-              
-              {healthStatus === 'failed' && (
-                <div className="mt-4 bg-red-900/20 border border-red-500/30 rounded-xl p-4 animate-in fade-in slide-in-from-top-2">
-                  <div className="flex items-start gap-3">
-                    <AlertTriangle className="text-red-500 mt-0.5" size={18} />
+            {(activeTab === 'overview' || activeTab === 'competitors') && (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+                <div className="lg:col-span-2 bg-navy-800/50 border border-white/10 rounded-2xl p-6 relative overflow-hidden">
+                  <div className="absolute top-0 right-0 p-4">
+                    {dataSource === 'mock_fallback' && <span className="bg-orange-500/20 text-orange-400 text-xs px-2 py-1 rounded font-bold border border-orange-500/20">Mock Data Fallback</span>}
+                    {dataSource === 'bright_data_live' && <span className="bg-electric-cyan/20 text-electric-cyan text-xs px-2 py-1 rounded font-bold border border-electric-cyan/20">Live Scrape Verified</span>}
+                  </div>
+                  
+                  <div className="flex items-center gap-4 mb-6">
+                    <div className="w-12 h-12 bg-navy-900 rounded-xl flex items-center justify-center border border-white/10">
+                      <Target className="text-electric-blue" size={24} />
+                    </div>
                     <div>
-                      <h4 className="text-red-500 font-bold text-sm mb-1">{rawJsonOutput?.error as string || "Extraction Failed: DOM Redesign Detected"}</h4>
-                      <p className="text-gray-400 text-xs mb-3">To initiate the self-healing process and repair the extraction logic, run this command in your terminal:</p>
-                      <div className="bg-black/50 p-2 rounded-lg font-mono text-xs text-gray-300 flex items-center justify-between border border-white/5">
-                        <span className="flex items-center gap-2"><Terminal size={14}/> npx @brightdata/cli scraper heal {collectorId} &quot;Fix broken selectors&quot; --auto-approve</span>
+                      <h2 className="text-xl font-bold">AcmeCRM Pricing</h2>
+                      <p className="text-sm text-gray-400 font-mono text-xs">Target: https://pulsewatch.netlify.app/target-demo</p>
+                    </div>
+                  </div>
+
+                  {healthStatus === 'idle' && (
+                    <div className="h-40 flex flex-col items-center justify-center text-gray-500">
+                      <Activity size={32} className="mb-2 opacity-50" />
+                      <p>Click &quot;Run Live Scraper&quot; to fetch latest data</p>
+                    </div>
+                  )}
+
+                  {healthStatus === 'healing' && (
+                    <div className="h-40 flex flex-col items-center justify-center text-electric-blue">
+                      <Loader2 size={32} className="mb-4 animate-spin" />
+                      <p className="font-bold animate-pulse">Running extraction protocol...</p>
+                    </div>
+                  )}
+
+                  {healthStatus === 'healthy' && rawJsonOutput && (
+                    <div className="mt-4 animate-in fade-in slide-in-from-bottom-4">
+                      <div className="flex items-center gap-2 mb-3">
+                        <CheckCircle2 className="text-green-400" size={18} />
+                        <h3 className="text-green-400 font-bold text-sm">Extraction Successful</h3>
                       </div>
+                      <div className="bg-black/50 rounded-xl p-4 border border-white/5 overflow-x-auto">
+                        <pre className="text-xs font-mono text-gray-300">
+                          {JSON.stringify(rawJsonOutput, null, 2)}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
+
+                  {healthStatus === 'failed' && (
+                    <div className="mt-4 bg-red-900/20 border border-red-500/30 rounded-xl p-4 animate-in fade-in slide-in-from-top-2">
+                      <div className="flex items-start gap-3">
+                        <AlertTriangle className="text-red-500 mt-0.5" size={18} />
+                        <div>
+                          <h4 className="text-red-500 font-bold text-sm mb-1">{rawJsonOutput?.error as string || "Extraction Failed: DOM Redesign Detected"}</h4>
+                          <p className="text-gray-400 text-xs mb-3">To initiate the self-healing process and repair the extraction logic, run this command in your terminal:</p>
+                          <div className="bg-black/50 p-2 rounded-lg font-mono text-xs text-gray-300 flex items-center justify-between border border-white/5">
+                            <span className="flex items-center gap-2"><Terminal size={14}/> npx @brightdata/cli scraper heal {collectorId} &quot;Fix broken selectors&quot; --auto-approve</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {healLogs.length > 0 && healthStatus !== 'failed' && (
+                    <div className="mt-4">
+                      <h4 className="text-xs uppercase tracking-widest text-gray-500 font-bold mb-2">Heal History Log</h4>
+                      <div className="space-y-2">
+                        {healLogs.map((log, i) => (
+                          <p key={i} className="text-xs text-electric-cyan flex items-center gap-2 font-medium bg-electric-cyan/10 px-3 py-2 rounded-lg border border-electric-cyan/20">
+                            <Zap size={14} className={i === 0 ? "animate-pulse" : ""} />
+                            Healed at {log.time} &bull; {log.msg}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="bg-navy-800/50 border border-white/10 rounded-2xl p-6">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-gray-400 font-medium text-sm">Auto-Healed Scrapers</h3>
+                    <Zap size={18} className="text-electric-purple" />
+                  </div>
+                  <p className="text-3xl font-bold mb-2">{3 + healLogs.length}</p>
+                  <p className="text-sm text-gray-400">{3 + healLogs.length} manual fixes avoided</p>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'overview' && (
+              <div className="bg-navy-800/30 border border-white/10 rounded-2xl p-6 mb-8 h-80">
+                <div className="flex justify-between items-center mb-6">
+                  <h3 className="text-lg font-bold">Competitor Historical Pricing (Starter Tier)</h3>
+                  <span className="text-xs text-gray-400">Last 6 Months</span>
+                </div>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={historicalData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
+                    <Line type="monotone" dataKey="price" stroke="#00f0ff" strokeWidth={3} dot={{ r: 4, fill: '#00f0ff' }} activeDot={{ r: 6 }} />
+                    <CartesianGrid stroke="#ffffff" strokeOpacity={0.05} vertical={false} />
+                    <XAxis dataKey="month" stroke="#a1a1aa" tick={{fill: '#a1a1aa', fontSize: 12}} axisLine={false} tickLine={false} />
+                    <YAxis stroke="#a1a1aa" tick={{fill: '#a1a1aa', fontSize: 12}} axisLine={false} tickLine={false} tickFormatter={(val) => `$${val}`} />
+                    <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px' }} itemStyle={{ color: '#00f0ff', fontWeight: 'bold' }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            {(activeTab === 'overview' || activeTab === 'insights') && (
+              <div className="bg-navy-800/30 border border-white/10 rounded-2xl overflow-hidden">
+                <div className="p-6 border-b border-white/10 flex justify-between items-center">
+                  <h3 className="text-lg font-bold">AI Intelligence Feed</h3>
+                  <span className="text-xs bg-electric-purple/20 text-electric-purple px-2 py-1 rounded-full font-bold">Powered by NVIDIA NIM</span>
+                </div>
+                
+                <div className="divide-y divide-white/5">
+                  <div className="p-6">
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl bg-electric-cyan/20 flex items-center justify-center text-electric-cyan border border-electric-cyan/30">
+                        <Zap size={20} />
+                      </div>
+                      <div>
+                        <p className="font-bold text-white text-lg">AcmeCRM <span className="text-gray-400 font-normal ml-2">Intelligence Scan Complete</span></p>
+                        <span className="text-sm text-gray-500">Just now</span>
+                      </div>
+                    </div>
+                    
+                    <div className="bg-navy-900/50 border border-white/5 rounded-xl p-5 mb-3">
+                      <h4 className="text-xs uppercase tracking-widest text-gray-500 font-bold mb-2">Summary</h4>
+                      <p className="text-gray-300">{insights ? insights.summary : "Awaiting intelligence scan..."}</p>
+                    </div>
+                    <div className="bg-navy-900/50 border border-white/5 rounded-xl p-5 mb-3 border-l-2 border-l-yellow-500">
+                      <h4 className="text-xs uppercase tracking-widest text-gray-500 font-bold mb-2">Business Impact</h4>
+                      <p className="text-gray-300">{insights ? insights.impact : "Awaiting intelligence scan..."}</p>
+                    </div>
+                    <div className="bg-navy-900/50 border border-white/5 rounded-xl p-5 border-l-2 border-l-electric-blue">
+                      <h4 className="text-xs uppercase tracking-widest text-gray-500 font-bold mb-2">Strategic Recommendation</h4>
+                      <p className="text-gray-300">{insights ? insights.recommendation : "Awaiting intelligence scan..."}</p>
                     </div>
                   </div>
                 </div>
-              )}
-
-              {healLogs.length > 0 && healthStatus !== 'failed' && (
-                <div className="mt-4">
-                  <h4 className="text-xs uppercase tracking-widest text-gray-500 font-bold mb-2">Heal History Log</h4>
-                  <div className="space-y-2">
-                    {healLogs.map((log, i) => (
-                      <p key={i} className="text-xs text-electric-cyan flex items-center gap-2 font-medium bg-electric-cyan/10 px-3 py-2 rounded-lg border border-electric-cyan/20">
-                        <Zap size={14} className={i === 0 ? "animate-pulse" : ""} />
-                        Healed at {log.time} &bull; {log.msg}
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="bg-navy-800/50 border border-white/10 rounded-2xl p-6">
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="text-gray-400 font-medium text-sm">Auto-Healed Scrapers</h3>
-                <Zap size={18} className="text-electric-purple" />
               </div>
-              <p className="text-3xl font-bold mb-2">{3 + healLogs.length}</p>
-              <p className="text-sm text-gray-400">{3 + healLogs.length} manual fixes avoided</p>
-            </div>
-          </div>
-
-          {/* New Recharts Historical Graph */}
-          <div className="bg-navy-800/30 border border-white/10 rounded-2xl p-6 mb-8 h-80">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-lg font-bold">Competitor Historical Pricing (Starter Tier)</h3>
-              <span className="text-xs text-gray-400">Last 6 Months</span>
-            </div>
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={historicalData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                <Line type="monotone" dataKey="price" stroke="#00f0ff" strokeWidth={3} dot={{ r: 4, fill: '#00f0ff' }} activeDot={{ r: 6 }} />
-                <CartesianGrid stroke="#ffffff" strokeOpacity={0.05} vertical={false} />
-                <XAxis dataKey="month" stroke="#a1a1aa" tick={{fill: '#a1a1aa', fontSize: 12}} axisLine={false} tickLine={false} />
-                <YAxis stroke="#a1a1aa" tick={{fill: '#a1a1aa', fontSize: 12}} axisLine={false} tickLine={false} tickFormatter={(val) => `$${val}`} />
-                <Tooltip contentStyle={{ backgroundColor: '#1e293b', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px' }} itemStyle={{ color: '#00f0ff', fontWeight: 'bold' }} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="bg-navy-800/30 border border-white/10 rounded-2xl overflow-hidden">
-            <div className="p-6 border-b border-white/10 flex justify-between items-center">
-              <h3 className="text-lg font-bold">AI Intelligence Feed</h3>
-              <span className="text-xs bg-electric-purple/20 text-electric-purple px-2 py-1 rounded-full font-bold">Powered by NVIDIA NIM</span>
-            </div>
+            )}
             
-            <div className="divide-y divide-white/5">
-              <div className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-electric-cyan/20 flex items-center justify-center text-electric-cyan border border-electric-cyan/30">
-                    <Zap size={20} />
-                  </div>
-                  <div>
-                    <p className="font-bold text-white text-lg">AcmeCRM <span className="text-gray-400 font-normal ml-2">Intelligence Scan Complete</span></p>
-                    <span className="text-sm text-gray-500">Just now</span>
-                  </div>
-                </div>
-                
-                <div className="bg-navy-900/50 border border-white/5 rounded-xl p-5 mb-3">
-                  <h4 className="text-xs uppercase tracking-widest text-gray-500 font-bold mb-2">Summary</h4>
-                  <p className="text-gray-300">{insights ? insights.summary : "Awaiting intelligence scan..."}</p>
-                </div>
-                <div className="bg-navy-900/50 border border-white/5 rounded-xl p-5 mb-3 border-l-2 border-l-yellow-500">
-                  <h4 className="text-xs uppercase tracking-widest text-gray-500 font-bold mb-2">Business Impact</h4>
-                  <p className="text-gray-300">{insights ? insights.impact : "Awaiting intelligence scan..."}</p>
-                </div>
-                <div className="bg-navy-900/50 border border-white/5 rounded-xl p-5 border-l-2 border-l-electric-blue">
-                  <h4 className="text-xs uppercase tracking-widest text-gray-500 font-bold mb-2">Strategic Recommendation</h4>
-                  <p className="text-gray-300">{insights ? insights.recommendation : "Awaiting intelligence scan..."}</p>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </main>
