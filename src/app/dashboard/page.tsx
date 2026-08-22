@@ -74,6 +74,7 @@ export default function DashboardPage() {
           setTimeout(() => setWebhookFired(false), 5000);
         }
       } else {
+        setRawJsonOutput({ error: result.error as string });
         setHealthStatus('failed');
       }
     } catch (err) {
@@ -220,7 +221,7 @@ export default function DashboardPage() {
                   <div className="flex items-start gap-3">
                     <AlertTriangle className="text-red-500 mt-0.5" size={18} />
                     <div>
-                      <h4 className="text-red-500 font-bold text-sm mb-1">Extraction Failed: DOM Redesign Detected</h4>
+                      <h4 className="text-red-500 font-bold text-sm mb-1">{rawJsonOutput?.error as string || "Extraction Failed: DOM Redesign Detected"}</h4>
                       <p className="text-gray-400 text-xs mb-3">To initiate the self-healing process and repair the extraction logic, run this command in your terminal:</p>
                       <div className="bg-black/50 p-2 rounded-lg font-mono text-xs text-gray-300 flex items-center justify-between border border-white/5">
                         <span className="flex items-center gap-2"><Terminal size={14}/> npx @brightdata/cli scraper heal {collectorId} &quot;Fix broken selectors&quot; --auto-approve</span>
