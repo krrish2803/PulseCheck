@@ -98,7 +98,7 @@ export default function PulseWatchLanding() {
 
     // Fade up sections on scroll
     const fadeUps = gsap.utils.toArray('.gsap-fade-up');
-    fadeUps.forEach((el: Element) => {
+    (fadeUps as Element[]).forEach((el: Element) => {
       gsap.from(el, {
         scrollTrigger: {
           trigger: el,
@@ -113,7 +113,7 @@ export default function PulseWatchLanding() {
 
     // Staggered lists/grids
     const staggerGroups = gsap.utils.toArray('.gsap-stagger-group');
-    staggerGroups.forEach((group: Element) => {
+    (staggerGroups as Element[]).forEach((group: Element) => {
       const children = group.querySelectorAll('.gsap-stagger-item');
       gsap.from(children, {
         scrollTrigger: {
