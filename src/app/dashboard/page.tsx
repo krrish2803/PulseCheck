@@ -222,11 +222,32 @@ export default function DashboardPage() {
                         <CheckCircle2 className="text-green-400" size={18} />
                         <h3 className="text-green-400 font-bold text-sm">Extraction Successful</h3>
                       </div>
-                      <div className="bg-black/50 rounded-xl p-4 border border-white/5 overflow-x-auto">
-                        <pre className="text-xs font-mono text-gray-300">
-                          {JSON.stringify(rawJsonOutput, null, 2)}
-                        </pre>
-                      </div>
+                      {Array.isArray(rawJsonOutput) ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                          {rawJsonOutput.map((item: { tier?: string, price?: string, features?: string[] }, idx: number) => (
+                            <div key={idx} className="bg-navy-900 border border-white/10 p-4 rounded-xl flex flex-col">
+                              <div className="flex justify-between items-center mb-3 pb-3 border-b border-white/10">
+                                <h4 className="font-bold text-white text-base">{item.tier || 'Unknown Tier'}</h4>
+                                <span className="text-electric-cyan font-bold text-lg">{item.price || 'N/A'}</span>
+                              </div>
+                              <ul className="text-sm text-gray-400 space-y-2 flex-1">
+                                {(item.features || []).map((f: string, j: number) => (
+                                  <li key={j} className="flex items-start gap-2">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-electric-purple mt-1.5 flex-shrink-0"></span> 
+                                    <span>{f}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="bg-black/50 rounded-xl p-4 border border-white/5 overflow-x-auto">
+                          <pre className="text-xs font-mono text-gray-300">
+                            {JSON.stringify(rawJsonOutput, null, 2)}
+                          </pre>
+                        </div>
+                      )}
                     </div>
                   )}
 
