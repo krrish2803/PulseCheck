@@ -54,6 +54,7 @@ export default function DashboardPage() {
       });
       
       const result = await res.json();
+      if (result.collector_id) setCollectorId(result.collector_id);
       
       if (res.ok && result.success && !result.isBroken) {
         if (healthStatus === 'failed') {
