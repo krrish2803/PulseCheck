@@ -223,7 +223,7 @@ export default function DashboardPage() {
                       <h4 className="text-red-500 font-bold text-sm mb-1">Extraction Failed: DOM Redesign Detected</h4>
                       <p className="text-gray-400 text-xs mb-3">To initiate the self-healing process and repair the extraction logic, run this command in your terminal:</p>
                       <div className="bg-black/50 p-2 rounded-lg font-mono text-xs text-gray-300 flex items-center justify-between border border-white/5">
-                        <span className="flex items-center gap-2"><Terminal size={14}/> npx @brightdata/cli bdata scraper heal {collectorId}</span>
+                        <span className="flex items-center gap-2"><Terminal size={14}/> npx @brightdata/cli scraper heal {collectorId} "Fix broken selectors" --auto-approve</span>
                       </div>
                     </div>
                   </div>
