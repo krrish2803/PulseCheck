@@ -2,12 +2,12 @@ import { NextResponse } from 'next/server';
 
 export async function POST(request: Request) {
   try {
-    const { collectorId, demoMode = false } = await request.json();
+    const { collectorId, demoMode = false, customWebhookUrl } = await request.json();
     
     const apiKey = process.env.BRIGHT_DATA_API_KEY;
     const activeCollector = collectorId || process.env.BRIGHT_DATA_COLLECTOR_ID;
     const nvidiaKey = process.env.NVIDIA_API_KEY;
-    const webhookUrl = process.env.WEBHOOK_URL; // Can be Slack or Discord
+    const webhookUrl = customWebhookUrl || process.env.WEBHOOK_URL; // Can be Slack or Discord
 
     let scrapedData = [] as unknown[];
     let source = 'mock_fallback';

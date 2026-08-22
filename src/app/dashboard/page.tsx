@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { 
-  Play, Database, LayoutDashboard, Zap, LogOut, 
+  Play, Database, LayoutDashboard, Zap, LogOut, Settings, 
   CheckCircle2, AlertTriangle, Loader2, Target, 
   Activity, Terminal, MessageSquare, Send, X
 } from 'lucide-react';
@@ -21,6 +21,9 @@ const historicalData = [
 export default function DashboardPage() {
   const [isScraping, setIsScraping] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [customWebhookUrl, setCustomWebhookUrl] = useState('');
+
   const [healthStatus, setHealthStatus] = useState<'healthy' | 'healing' | 'failed' | 'idle'>('idle');
   const [webhookFired, setWebhookFired] = useState(false);
   
@@ -50,7 +53,7 @@ export default function DashboardPage() {
       const res = await fetch('/api/trigger-scrape', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ demoMode })
+        body: JSON.stringify({ demoMode, customWebhookUrl })
       });
       
       const result = await res.json();
@@ -164,6 +167,7 @@ export default function DashboardPage() {
               Run Live Scraper
             </button>
             <div className="w-px h-6 bg-white/20 mx-2"></div>
+            <button onClick={() => setIsSettingsOpen(true)} className="p-2 text-gray-400 hover:text-white transition-colors"><Settings size={20} /></button>
             <Link href="/" className="flex items-center gap-2 p-2 text-gray-400 hover:text-white transition-colors"><LogOut size={20} /></Link>
           </div>
         </header>
@@ -349,6 +353,36 @@ export default function DashboardPage() {
           </div>
         </div>
       </main>
+
+      
+      {/* SETTINGS MODAL */}
+      {isSettingsOpen && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+          <div className="bg-navy-900 border border-white/10 p-6 rounded-2xl w-full max-w-md shadow-2xl">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold flex items-center gap-2"><Settings size={20}/> Settings</h3>
+              <button onClick={() => setIsSettingsOpen(false)} className="text-gray-400 hover:text-white"><X size={20}/></button>
+            </div>
+            
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-300 mb-2">Custom Discord Webhook URL</label>
+              <input 
+                type="text" 
+                placeholder="https://discord.com/api/webhooks/..." 
+                value={customWebhookUrl}
+                onChange={(e) => setCustomWebhookUrl(e.target.value)}
+                className="w-full bg-navy-800 border border-white/10 rounded-lg px-4 py-3 text-sm outline-none focus:border-electric-cyan text-white"
+              />
+              <p className="text-xs text-gray-500 mt-2">Leave blank to use the default environment webhook.</p>
+            </div>
+            
+            <div className="flex justify-end gap-3">
+              <button onClick={() => setIsSettingsOpen(false)} className="px-4 py-2 rounded-lg text-sm font-bold text-gray-400 hover:text-white transition-colors">Cancel</button>
+              <button onClick={() => setIsSettingsOpen(false)} className="px-4 py-2 rounded-lg text-sm font-bold bg-electric-blue text-white hover:bg-blue-600 transition-colors">Save Changes</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* FLOATING CHAT BOT */}
       <div className={`fixed bottom-0 right-8 w-80 bg-navy-800 border border-white/10 shadow-2xl rounded-t-2xl transition-transform duration-300 z-50 ${isChatOpen ? 'translate-y-0' : 'translate-y-[calc(100%-3rem)]'}`}>
