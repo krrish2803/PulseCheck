@@ -32,7 +32,8 @@ export async function POST(request: Request) {
       });
 
       if (!bdResponse.ok) {
-        return NextResponse.json({ success: false, error: 'Bright Data Extraction Failed', isBroken: true }, { status: bdResponse.status });
+        const errorText = await bdResponse.text();
+        return NextResponse.json({ success: false, error: `Bright Data Error: ${bdResponse.status} - ${errorText}`, isBroken: true, collector_id: activeCollector }, { status: 200 });
       }
 
       scrapedData = await bdResponse.json();
