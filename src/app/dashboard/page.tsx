@@ -147,8 +147,8 @@ export default function DashboardPage() {
         </div>
         <nav className="flex-1 py-6 px-4 space-y-2">
           <a href="#" className="flex items-center gap-3 px-4 py-3 bg-white/10 text-white rounded-xl font-medium transition-colors"><LayoutDashboard size={18} />Overview</a>
-          <a href="#" className="flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl font-medium transition-colors"><Database size={18} />Competitors</a>
-          <a href="#" className="flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl font-medium transition-colors"><Zap size={18} />Insights</a>
+          <a href="#" onClick={(e) => { e.preventDefault(); alert("Pro Plan Required: Upgrade to PulseWatch Enterprise to unlock the full Competitor CRM."); }} className="flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl font-medium transition-colors"><Database size={18} />Competitors</a>
+          <a href="#" onClick={(e) => { e.preventDefault(); alert("Pro Plan Required: Upgrade to PulseWatch Enterprise to unlock custom NVIDIA Insight modeling."); }} className="flex items-center gap-3 px-4 py-3 text-gray-400 hover:text-white hover:bg-white/5 rounded-xl font-medium transition-colors"><Zap size={18} />Insights</a>
         </nav>
       </aside>
 
