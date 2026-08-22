@@ -75,7 +75,7 @@ export default function DashboardPage() {
       } else {
         setHealthStatus('failed');
       }
-    } catch {
+    } catch (err) {
       console.error(err);
       setHealthStatus('failed');
     } finally {
